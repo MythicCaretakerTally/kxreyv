@@ -1,0 +1,187 @@
+<!-- free signals: https://194-242-56-10.sslip.io/m/gh -->
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HL Wallet Analyzer</title><script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>  <link rel="stylesheet" href="/static/style.css">
+</head><body><div class="hdr">  <div class="hdr-title">HL <span>Analyzer</span></div>  <input id="addr-input" type="text" placeholder="0x wallet address…" spellcheck="false" autocomplete="off">  <button class="btn btn-primary" onclick="doAnalyze()">Analyze</button>  <button class="btn btn-sub" onclick="doSubscribe()">Subscribe WS</button>  <button class="btn btn-unsub btn-sm" id="unsub-btn" onclick="doUnsubscribeActive()">Unsubscribe</button></div><div class="sbar">  <span id="st-analyze"><span class="dot dot-x"></span>Ready</span>  <span id="st-ws"><span class="dot dot-x"></span>WS: not connected</span>  <span id="st-refresh" class="dim"></span></div><div class="page-nav">  <button class="pnav-btn active" data-page="analytics" onclick="switchPage('analytics')">Analytics</button>  <button class="pnav-btn" data-page="trading" onclick="switchPage('trading')">API Trading</button></div><div id="page-analytics" class="page-main">    <!-- Dashboard / Wallet switcher -->    <div class="sec" id="sec-dash">      <div class="sec-hdr" onclick="toggleSec('sec-dash')">        <span class="sec-arrow">▼</span>        <span class="sec-title">Wallets</span>        <span class="sec-cnt" id="cnt-dash">0</span>        <button class="btn btn-sub btn-sm" onclick="event.stopPropagation();toggleAddWallet()" style="margin-left:auto">+ Add</button>      </div>      <div class="sec-body" id="sec-dash-body">        <div id="wallet-add-form" style="display:none;padding:8px 12px;border-bottom:1px solid var(--border);gap:6px;align-items:center">          <input id="wallet-add-input" placeholder="0x address…" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:4px 7px;color:var(--text);font-size:11px;font-family:monospace;outline:none">          <button class="btn btn-primary btn-sm" onclick="addWallet()">Add</button>          <button class="btn btn-sm" onclick="toggleAddWallet()">✕</button>        </div>        <div class="dash-empty" id="dash-empty">No wallets tracked yet</div>        <div class="dash-grid" id="dash-grid" style="display:none"></div>      </div>    </div>    <!-- Account -->    <div class="sec" id="sec-acct">      <div class="sec-hdr" onclick="toggleSec('sec-acct')">        <span class="sec-arrow">▼</span><span class="sec-title">Account Snapshot</span>      </div>      <div class="sec-body" id="sec-acct-body">        <div id="track-bar" class="track-bar" style="display:none">          <span><span class="track-bar-lbl">Since tracking · Realized</span>            <strong id="tb-realized" class="mono">—</strong></span>          <span><span class="track-bar-lbl">Net PnL</span>            <strong id="tb-net" class="mono">—</strong></span>          <span><span class="track-bar-lbl">Unrealized</span>            <strong id="tb-unreal" class="mono">—</strong></span>          <span><span class="track-bar-lbl">Total P&amp;L</span>            <strong id="tb-total" class="mono">—</strong></span>          <span><span class="track-bar-lbl">Trades</span>            <strong id="tb-trades" class="mono">—</strong></span>          <span><span class="track-bar-lbl">Fees</span>            <strong id="tb-fees" class="mono r">—</strong></span>        </div>        <div id="streak-bar" style="display:none;padding:5px 12px;border-bottom:1px solid var(--border);font-size:11px;display:flex;gap:20px;flex-wrap:wrap">          <span class="dim">Streak: <strong id="sb-current" class="mono">—</strong></span>          <span class="dim">Max wins: <strong id="sb-maxwin" class="mono g">—</strong></span>          <span class="dim">Max losses: <strong id="sb-maxloss" class="mono r">—</strong></span>        </div>        <div id="acct-hint" style="padding:16px;color:var(--muted);font-size:12px">Analyze a wallet to see data</div>      </div>    </div>    <!-- Positions + Orders as tiles -->    <div class="tiles-2col">    <!-- Limit Orders -->    <div class="sec" id="sec-orders">      <div class="sec-hdr" onclick="toggleSec('sec-orders')">        <span class="sec-arrow">▼</span>        <span class="sec-title">Limit Orders</span>        <span class="sec-cnt" id="cnt-orders">0</span>      </div>      <div class="sec-body" id="sec-orders-body">        <div class="tbl-toolbar">          <div class="tab-grp" id="orders-tabs">            <button class="tab active" data-tab="PERP" onclick="switchOrdersTab('PERP')">PERP</button>            <button class="tab" data-tab="SPOT" onclick="switchOrdersTab('SPOT')">SPOT</button>          </div>          <label style="margin-left:6px">Pair:</label>          <select id="coin-filter" onchange="applyFilter()"><option value="">All coins</option></select>        </div>        <div class="tbl-scroll-fixed" style="height:260px">        <table>          <thead><tr>            <th>Pair</th><th>Type</th><th>Side</th>            <th>Price</th><th>% Mark</th>            <th>Size</th><th>Status</th>          </tr></thead>          <tbody id="orders-tbody">            <tr class="empty-row"><td colspan="7">No limit orders</td></tr>          </tbody>        </table>        </div>      </div>    </div>    <!-- Positions -->    <div class="sec" id="sec-pos">      <div class="sec-hdr" onclick="toggleSec('sec-pos')">        <span class="sec-arrow">▼</span>        <span class="sec-title">Open Positions</span>        <span class="sec-cnt" id="cnt-pos">0</span>      </div>      <div class="sec-body" id="sec-pos-body">        <div class="tbl-scroll-fixed" style="height:260px">        <table>          <thead><tr>            <th>Coin</th><th>Dir</th><th>Entry Px</th><th>Mark Px</th>            <th>Size</th><th>PnL</th><th>ROE %</th><th>Lev</th>          </tr></thead>          <tbody id="pos-tbody">            <tr class="empty-row"><td colspan="8">No open positions</td></tr>          </tbody>        </table>        </div>      </div>    </div>    </div><!-- /tiles-2col -->    <!-- History -->    <div class="sec" id="sec-hist">      <div class="sec-hdr" onclick="toggleSec('sec-hist')">        <span class="sec-arrow">▼</span>        <span class="sec-title">Trade History</span>        <span class="sec-cnt" id="cnt-hist">0</span>        <span id="hist-updated" style="margin-left:auto;font-size:10px;color:var(--muted)"></span>      </div>      <div class="sec-body" id="sec-hist-body">        <div class="tbl-toolbar" style="gap:6px;flex-wrap:wrap">          <label>Pair:</label>          <select id="hist-filter" onchange="onHistFilterChange()"><option value="">All coins</option></select>          <label style="margin-left:8px">Sort:</label>          <select id="hist-sort-sel" onchange="onHistSortChange()" style="background:var(--bg3);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:11px;padding:2px 6px;outline:none">            <option value="closed_at|desc">Closed ↓</option>            <option value="closed_at|asc">Closed ↑</option>            <option value="net_pnl|desc">Net PnL ↓</option>            <option value="net_pnl|asc">Net PnL ↑</option>            <option value="realized_pnl|desc">Realized ↓</option>            <option value="margin_usd|desc">Margin ↓</option>            <option value="leverage|desc">Leverage ↓</option>          </select>          <button class="btn btn-sub btn-sm" style="margin-left:auto" onclick="exportHistCsv()">↓ CSV</button>        </div>        <div id="hist-summary" style="display:flex;gap:20px;padding:6px 12px;background:var(--bg3);border-bottom:1px solid var(--border);font-size:11px;flex-wrap:wrap">          <span class="dim">Trades: <strong id="hs-count">0</strong></span>          <span class="dim">Realized: <strong id="hs-rpnl" class="mono">—</strong></span>          <span class="dim">Fees: <strong id="hs-fees" class="mono r">—</strong></span>          <span class="dim">Net PnL: <strong id="hs-npnl" class="mono">—</strong></span>          <span class="dim">Avg duration: <strong id="hs-avgdur" class="mono">—</strong></span>        </div>        <div class="tbl-scroll">        <table>          <thead><tr>            <th>Coin</th><th>Dir</th><th>Exit Px</th><th>Entry Px</th><th>Margin</th><th>Lev</th>            <th>Realized PnL</th><th>Fees</th><th>Cum PnL</th><th>Entry Date</th><th>Duration</th><th>Closed At</th>          </tr></thead>          <tbody id="hist-tbody">            <tr class="empty-row"><td colspan="12">No trade history</td></tr>          </tbody>        </table>        </div>        <div id="hist-pagination" style="display:flex;align-items:center;gap:8px;padding:6px 12px;border-top:1px solid var(--border);font-size:11px"></div>      </div>    </div>    <!-- Activity + Breakdown as tiles -->    <div class="tiles-2col">    <div class="sec" id="sec-activity">      <div class="sec-hdr" onclick="toggleSec('sec-activity')">        <span class="sec-arrow">▼</span><span class="sec-title">Trader Activity</span>      </div>      <div class="sec-body" id="sec-activity-body">        <div class="chart-wrap">          <div style="font-size:10px;color:var(--muted);margin-bottom:5px;font-weight:600">Active hours (UTC)</div>          <canvas id="chart-hourly" class="chart-canvas"></canvas>        </div>        <div class="chart-wrap" style="border-top:1px solid var(--border)">          <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">            <span style="font-size:10px;color:var(--muted);font-weight:600">Trades/day</span>            <div class="range-btns" id="range-btns">              <button class="range-btn" data-days="7"  onclick="loadActivity(7)">7d</button>              <button class="range-btn active" data-days="30" onclick="loadActivity(30)">30d</button>              <button class="range-btn" data-days="90" onclick="loadActivity(90)">90d</button>              <button class="range-btn" data-days="365" onclick="loadActivity(365)">All</button>            </div>          </div>          <canvas id="chart-daily" class="chart-canvas"></canvas>        </div>      </div>    </div>    <div class="sec" id="sec-coins">      <div class="sec-hdr" onclick="toggleSec('sec-coins')">        <span class="sec-arrow">▼</span><span class="sec-title">Coin Breakdown</span>      </div>      <div class="sec-body" id="sec-coins-body">        <div class="tbl-toolbar">          <div class="tab-grp">            <button class="tab active" id="coins-tab-since" onclick="switchBreakdownTab('since')">Since Tracking</button>            <button class="tab" id="coins-tab-all" onclick="switchBreakdownTab('alltime')">All Time</button>          </div>        </div>        <div class="tbl-scroll" style="max-height:300px">        <table>          <thead id="coins-thead"><tr>            <th>Coin</th><th>Trades</th><th>PnL</th><th>Fees</th><th>Net</th>          </tr></thead>          <tbody id="coins-tbody">            <tr class="empty-row"><td colspan="5">No data</td></tr>          </tbody>        </table>        </div>      </div>    </div>    </div><!-- /tiles-2col -->    <!-- Order Price vs Mark Analysis -->    <div class="sec closed" id="sec-orderstats">      <div class="sec-hdr" onclick="toggleSec('sec-orderstats')">        <span class="sec-arrow">▼</span>        <span class="sec-title">Order Price Analysis</span>        <span class="sec-cnt" id="cnt-ordmarks">0</span>        <span style="margin-left:auto;font-size:10px;color:var(--muted)">avg dist from mark at placement</span>      </div>      <div class="sec-body" id="sec-orderstats-body">        <!-- PERP subsection -->        <div id="ordstats-perp" style="display:none">          <div style="padding:6px 12px;background:rgba(88,166,255,.08);border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:var(--accent)">PERP</div>          <div style="display:flex;gap:20px;padding:6px 12px;border-bottom:1px solid var(--border);font-size:11px;flex-wrap:wrap">            <span class="dim">Orders: <strong id="os-perp-n" class="mono">0</strong></span>            <span class="dim">Avg |dist|: <strong id="os-perp-avg" class="mono">—</strong></span>            <span class="dim">Min: <strong id="os-perp-min" class="mono">—</strong></span>            <span class="dim">Max: <strong id="os-perp-max" class="mono">—</strong></span>          </div>          <div class="tbl-scroll" style="max-height:200px">          <table>            <thead><tr><th>Coin</th><th>Orders</th><th>Avg |Dist|</th><th>Avg Dist (signed)</th></tr></thead>            <tbody id="ordstats-perp-tbody"></tbody>          </table>          </div>        </div>        <!-- SPOT subsection -->        <div id="ordstats-spot" style="display:none">          <div style="padding:6px 12px;background:rgba(63,185,80,.08);border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:#3fb950">SPOT</div>          <div style="display:flex;gap:20px;padding:6px 12px;border-bottom:1px solid var(--border);font-size:11px;flex-wrap:wrap">            <span class="dim">Orders: <strong id="os-spot-n" class="mono">0</strong></span>            <span class="dim">Avg |dist|: <strong id="os-spot-avg" class="mono">—</strong></span>            <span class="dim">Min: <strong id="os-spot-min" class="mono">—</strong></span>            <span class="dim">Max: <strong id="os-spot-max" class="mono">—</strong></span>          </div>          <div class="tbl-scroll" style="max-height:200px">          <table>            <thead><tr><th>Coin</th><th>Orders</th><th>Avg |Dist|</th><th>Avg Dist (signed)</th></tr></thead>            <tbody id="ordstats-spot-tbody"></tbody>          </table>          </div>        </div>        <div id="ordstats-empty" class="empty-row" style="padding:12px;text-align:center;font-size:11px">No order data yet — data accumulates as orders are placed while tracking</div>      </div>    </div>    <!-- Live Feed (collapsed) -->    <div class="sec closed" id="sec-feed">      <div class="sec-hdr" onclick="toggleSec('sec-feed')">        <span class="sec-arrow">▼</span>        <span class="sec-title">Live Feed</span>        <span style="margin-left:auto;font-size:10px;color:var(--muted)">fills · closed trades</span>      </div>      <div class="sec-body" id="feed-body" style="max-height:200px;overflow-y:auto">        <div class="feed-item dim">Waiting for events…</div>      </div>    </div>    <!-- hidden: keeps subs count for status bar -->    <span id="cnt-subs" style="display:none">0</span>    <div id="subs-list" style="display:none"></div></div><!-- /page-main --><!-- ─────────────────── API TRADING PAGE ─────────────────── --><div id="page-trading" style="display:none">  <!-- Exchange selector tabs -->  <div class="exch-tabs-bar">    <div class="exch-tabs">      <button class="exch-tab" data-exch="hl" onclick="switchExch('hl')">HL</button>      <button class="exch-tab active" data-exch="extended" onclick="switchExch('extended')">Extended</button>      <button class="exch-tab" data-exch="avantis" onclick="switchExch('avantis')">Avantis</button>    <button class="exch-tab" data-exch="sim" onclick="switchExch('sim')">Simulation</button>    </div>  </div>  <!-- HL placeholder -->  <div id="exch-hl" style="display:none">    <div class="coming-soon">      <div class="coming-soon-title">Hyperliquid Copy Trading</div>      <p>Native HL API copy trading integration is planned for a future release.</p>    </div>  </div>  <!-- Avantis placeholder -->  <div id="exch-avantis" style="display:none">    <div class="coming-soon">      <div class="coming-soon-title">Avantis Copy Trading</div>      <p>Avantis exchange integration is planned for a future release.</p>    </div>  </div>  <!-- ── Simulation: Automatic Copy Trading Engine ── -->
+  <div id="exch-sim" style="display:none" class="trading-wrap">
+    <div class="trading-layout">
+
+      <!-- LEFT PANEL -->
+      <div class="cp-panel">
+
+        <!-- Virtual Account -->
+        <div class="cp-section">
+          <div class="cp-section-hdr">
+            Virtual Account
+            <span id="sim-engine-status" style="margin-left:auto;font-size:10px;font-weight:600;color:var(--muted)">○ STOPPED</span>
+          </div>
+          <div class="cp-section-body">
+            <div class="bal-row">
+              <div>
+                <div style="font-size:10px;color:var(--muted);margin-bottom:2px">Balance</div>
+                <div class="bal-val g" id="sim-balance">$10,000.00</div>
+              </div>
+              <div style="text-align:right">
+                <div style="font-size:10px;color:var(--muted);margin-bottom:2px">Equity</div>
+                <div class="mono" id="sim-equity" style="font-size:14px;font-weight:600;color:var(--text)">—</div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:8px 0;padding:8px;background:var(--bg);border-radius:4px;border:1px solid var(--border2)">
+              <div>
+                <div style="font-size:9px;color:var(--muted);margin-bottom:2px">Open P&amp;L</div>
+                <div id="sim-unreal" class="mono bold" style="font-size:12px">—</div>
+              </div>
+              <div>
+                <div style="font-size:9px;color:var(--muted);margin-bottom:2px">Realized</div>
+                <div id="sim-realized" class="mono bold" style="font-size:12px">—</div>
+              </div>
+              <div>
+                <div style="font-size:9px;color:var(--muted);margin-bottom:2px">Fees</div>
+                <div id="sim-fees" class="mono r" style="font-size:12px">—</div>
+              </div>
+              <div>
+                <div style="font-size:9px;color:var(--muted);margin-bottom:2px">Win Rate</div>
+                <div id="sim-winrate" class="mono" style="font-size:12px">—</div>
+              </div>
+              <div style="grid-column:span 2">
+                <div style="font-size:9px;color:var(--muted);margin-bottom:2px">Trades</div>
+                <div id="sim-trade-cnt" class="mono" style="font-size:12px">0</div>
+              </div>
+            </div>
+            <div class="limit-row" style="margin-bottom:10px">
+              <label>Start balance $</label>
+              <input type="number" id="sim-start-balance" value="10000" min="100" step="1000"
+                style="width:100px;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:3px 7px;color:var(--text);font-size:11px;font-family:monospace;outline:none;text-align:right;margin-left:auto">
+            </div>
+            <div style="display:flex;gap:6px">
+              <button id="sim-start-btn" class="btn btn-primary" onclick="startCopySimulation()" style="flex:1;padding:7px">&#9654; Start</button>
+              <button id="sim-stop-btn" class="btn" onclick="stopCopySimulation()" style="display:none;flex:1;padding:7px;background:rgba(210,153,34,.15);color:var(--yellow);border:1px solid rgba(210,153,34,.4)">&#9208; Stop</button>
+              <button class="btn" onclick="resetCopySimulation()" style="padding:7px;background:rgba(248,81,73,.12);color:var(--red);border:1px solid rgba(248,81,73,.3)">&#8635; Reset</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Copy Traders -->
+        <div class="cp-section">
+          <div class="cp-section-hdr">
+            Copy Traders
+            <span id="sim-wallet-cnt" class="sec-cnt" style="margin-left:4px">0</span>
+            <div style="margin-left:auto;display:flex;align-items:center;gap:5px">
+              <span class="dim" style="font-size:10px">Min rating:</span>
+              <select id="sim-min-rating" style="background:var(--bg);border:1px solid var(--border);border-radius:3px;color:var(--text);font-size:10px;padding:1px 4px;outline:none;cursor:pointer">
+                <option value="0">All</option>
+                <option value="35">C+ (35)</option>
+                <option value="50">B+ (50)</option>
+                <option value="65">A+ (65)</option>
+                <option value="80">S (80)</option>
+              </select>
+            </div>
+          </div>
+          <div class="cp-section-body" style="padding:8px 10px">
+            <div id="sim-cp-wallets" class="cp-wallets-list">
+              <div class="dim" style="padding:10px;font-size:11px;text-align:center">Loading&hellip;</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:7px;margin-top:6px;border-top:1px solid var(--border);font-size:11px">
+              <span class="dim">Total allocation</span>
+              <span class="mono bold" id="sim-alloc-total" style="font-size:12px">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Order Settings -->
+        <div class="cp-section">
+          <div class="cp-section-hdr">Order Settings</div>
+          <div class="cp-section-body" style="padding:4px 12px 8px">
+            <div class="setting-row">
+              <span class="setting-lbl">Entry offset</span>
+              <div class="setting-val">
+                <input type="number" class="num-input" id="sim-offset" value="0" min="-5" max="5" step="0.1">
+                <span class="dim" style="font-size:10px">%</span>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span class="setting-lbl">Default TP</span>
+              <div class="setting-val">
+                <input type="number" class="num-input" id="sim-univ-tp" placeholder="&mdash;" min="0" max="1000">
+                <span class="dim" style="font-size:10px">%</span>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span class="setting-lbl">Default SL</span>
+              <div class="setting-val">
+                <input type="number" class="num-input" id="sim-univ-sl" placeholder="&mdash;" min="0" max="100">
+                <span class="dim" style="font-size:10px">%</span>
+              </div>
+            </div>
+            <div class="setting-row" style="border:none;padding-bottom:0">
+              <span class="dim" style="font-size:9px">Conflict: higher-rated trader wins. Equal rating &rarr; skipped.</span>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /cp-panel -->
+
+      <!-- RIGHT PANEL -->
+      <div class="cp-right">
+
+        <!-- Open Virtual Positions -->
+        <div class="sec" id="sec-sim-pos">
+          <div class="sec-hdr" onclick="toggleSec('sec-sim-pos')">
+            <span class="sec-arrow">&#9660;</span>
+            <span class="sec-title">Open Virtual Positions</span>
+            <span class="sec-cnt" id="sim-pos-cnt">0</span>
+          </div>
+          <div class="sec-body" id="sec-sim-pos-body">
+            <div class="tbl-scroll-fixed" style="height:220px">
+              <table>
+                <thead><tr>
+                  <th>Coin</th><th>Dir</th><th>Trader</th><th>Entry</th><th>Mark</th>
+                  <th>Notional</th><th>P&amp;L</th><th>ROE%</th><th></th>
+                </tr></thead>
+                <tbody id="sim-pos-tbody">
+                  <tr class="empty-row"><td colspan="9">No open virtual positions</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Activity Log -->
+        <div class="sec" id="sec-sim-log">
+          <div class="sec-hdr" onclick="toggleSec('sec-sim-log')">
+            <span class="sec-arrow">&#9660;</span>
+            <span class="sec-title">Activity Log</span>
+            <button class="btn btn-sm" style="margin-left:auto;background:none;color:var(--muted);border:1px solid var(--border2);font-size:10px" onclick="event.stopPropagation();clearSimLog()">Clear</button>
+          </div>
+          <div class="sec-body">
+            <div id="sim-log" style="height:200px;overflow-y:auto;padding:6px 10px;font-family:monospace;font-size:11px;display:flex;flex-direction:column;gap:2px">
+              <div class="sim-log-empty dim" style="text-align:center;padding:20px;font-size:11px">Engine stopped. Click Start to begin.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Closed Trades -->
+        <div class="sec" id="sec-sim-hist">
+          <div class="sec-hdr" onclick="toggleSec('sec-sim-hist')">
+            <span class="sec-arrow">&#9660;</span>
+            <span class="sec-title">Closed Trades</span>
+            <span class="sec-cnt" id="sim-hist-cnt">0</span>
+          </div>
+          <div class="sec-body" id="sec-sim-hist-body">
+            <div class="tbl-scroll" style="max-height:300px">
+              <table>
+                <thead><tr>
+                  <th>Coin</th><th>Dir</th><th>Trader</th><th>Entry</th><th>Exit</th>
+                  <th>Reason</th><th>Trigger fill</th><th>Net P&amp;L</th><th>ROE%</th><th>Closed</th>
+                </tr></thead>
+                <tbody id="sim-hist-tbody">
+                  <tr class="empty-row"><td colspan="10">No closed trades yet</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /cp-right -->
+    </div><!-- /trading-layout -->
+  </div><!-- /exch-sim -->
+  <!-- Extended.exchange copy trading -->  <div id="exch-extended" class="trading-wrap">    <div class="trading-layout">      <!-- ── Left Panel ── -->      <div class="cp-panel">        <!-- API Credentials -->        <div class="cp-section">          <div class="cp-section-hdr">            API Credentials            <button class="btn btn-primary btn-sm" style="margin-left:auto;padding:2px 10px" onclick="saveCpApiKey()">Save</button>          </div>          <div class="cp-section-body">            <div class="api-field">              <label>API Key</label>              <input type="password" id="cp-api-key" class="api-input" placeholder="sk-…" autocomplete="off">            </div>            <div class="api-field" style="margin-bottom:0">              <label>Account ID</label>              <input type="text" id="cp-account-id" class="api-input" placeholder="account identifier" autocomplete="off">            </div>          </div>        </div>        <!-- Account Balance -->        <div class="cp-section">          <div class="cp-section-hdr">Account</div>          <div class="cp-section-body">            <div class="bal-row">              <div>                <div style="font-size:10px;color:var(--muted);margin-bottom:2px">Balance</div>                <div class="bal-val" id="cp-balance">—</div>              </div>              <div style="text-align:right">                <div style="font-size:10px;color:var(--muted);margin-bottom:2px">Available</div>                <div class="mono" id="cp-available" style="font-size:14px;font-weight:600;color:var(--text)">—</div>              </div>            </div>            <div class="limit-row">              <label>Trading limit</label>              <input type="range" class="range-slider" id="cp-limit-slider" min="0" max="100" value="50" oninput="onLimitChange(this.value)" style="flex:1">              <span class="limit-pct" id="cp-limit-pct">50%</span>            </div>            <div style="font-size:10px;color:var(--muted);margin-top:5px">              Max capital for copy trades: <span class="mono bold" id="cp-limit-usd">—</span>            </div>          </div>        </div>        <!-- Copy Traders -->        <div class="cp-section">          <div class="cp-section-hdr">            Copy Traders            <span id="cp-wallet-count" class="sec-cnt" style="margin-left:2px">0</span>            <div style="margin-left:auto;display:flex;align-items:center;gap:5px">              <span class="dim" style="font-size:10px">Min rating:</span>              <select id="cp-min-rating" onchange="applyMinRatingFilter()" style="background:var(--bg);border:1px solid var(--border);border-radius:3px;color:var(--text);font-size:10px;padding:1px 4px;outline:none;cursor:pointer">                <option value="0">All</option>                <option value="35">C+ (35)</option>                <option value="50">B+ (50)</option>                <option value="65">A+ (65)</option>                <option value="80">S (80)</option>              </select>            </div>          </div>          <div class="cp-section-body" style="padding:8px 10px">            <div id="cp-wallets-list" class="cp-wallets-list">              <div class="dim" style="padding:10px;font-size:11px;text-align:center">Loading tracked wallets…</div>            </div>            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:7px;margin-top:6px;border-top:1px solid var(--border);font-size:11px">              <span class="dim">Total allocation</span>              <span class="mono bold" id="cp-alloc-total" style="font-size:12px">0%</span>            </div>          </div>        </div>        <!-- Order Settings -->        <div class="cp-section">          <div class="cp-section-hdr">Order Settings</div>          <div class="cp-section-body" style="padding:4px 12px 8px">            <div class="setting-row">              <span class="setting-lbl">Order offset</span>              <div class="setting-val">                <input type="number" class="num-input" id="cp-offset" value="0.1" min="0" max="5" step="0.05">                <span class="dim" style="font-size:10px">%</span>              </div>            </div>            <div class="setting-row">              <span class="setting-lbl">Universal TP</span>              <div class="setting-val">                <input type="number" class="num-input" id="cp-tp" placeholder="—" min="0" max="1000">                <span class="dim" style="font-size:10px">%</span>              </div>            </div>            <div class="setting-row">              <span class="setting-lbl">Universal SL</span>              <div class="setting-val">                <input type="number" class="num-input" id="cp-sl" placeholder="—" min="0" max="100">                <span class="dim" style="font-size:10px">%</span>              </div>            </div>            <div class="setting-row">              <span class="setting-lbl">Conflict resolution</span>              <div class="setting-val">                <select id="cp-conflict" style="background:var(--bg);border:1px solid var(--border);border-radius:3px;color:var(--text);font-size:11px;padding:2px 5px;outline:none;cursor:pointer">                  <option value="rating">Higher rating wins</option>                  <option value="skip">Skip conflicting</option>                </select>              </div>            </div>          </div>        </div>      </div><!-- /cp-panel -->      <!-- ── Right Panel ── -->      <div class="cp-right">        <!-- PnL Chart -->        <div class="sec">          <div class="cp-chart-hdr">            <span class="sec-title">PnL Chart</span>            <div class="range-btns" id="cp-range-btns" style="margin-left:0">              <button class="range-btn" data-days="7"    onclick="switchCpChartPeriod(7)">7d</button>              <button class="range-btn active" data-days="30"   onclick="switchCpChartPeriod(30)">30d</button>              <button class="range-btn" data-days="90"   onclick="switchCpChartPeriod(90)">90d</button>              <button class="range-btn" data-days="9999" onclick="switchCpChartPeriod(9999)">All</button>            </div>            <div class="mode-toggle">              <button class="mode-btn active" data-mode="realized" onclick="switchCpChartMode('realized')">Realized</button>              <button class="mode-btn" data-mode="total" onclick="switchCpChartMode('total')">Total</button>            </div>          </div>          <div class="chart-wrap" style="padding:14px">            <canvas id="cp-chart" style="max-height:240px"></canvas>            <div id="cp-chart-empty" style="text-align:center;padding:40px;color:var(--muted);font-size:11px">              Add wallets in Analytics and track them to see PnL history            </div>          </div>        </div>        <!-- Per-wallet stats table -->        <div class="sec" id="sec-cp-stats">          <div class="sec-hdr" onclick="toggleSec('sec-cp-stats')">            <span class="sec-arrow">▼</span>            <span class="sec-title">Trader Stats</span>            <span style="margin-left:auto;font-size:10px;color:var(--muted)">since tracking</span>          </div>          <div class="sec-body" id="sec-cp-stats-body">            <div class="tbl-scroll" style="max-height:300px">            <table>              <thead><tr>                <th>Wallet</th><th>Rating</th><th>Win proxy</th><th>Trades</th><th>Net PnL</th><th>Alloc</th>              </tr></thead>              <tbody id="cp-stats-tbody">                <tr class="empty-row"><td colspan="6">No wallets loaded</td></tr>              </tbody>            </table>            </div>          </div>        </div>        <!-- Rating legend -->        <div class="sec closed" id="sec-rating-legend">          <div class="sec-hdr" onclick="toggleSec('sec-rating-legend')">            <span class="sec-arrow">▼</span>            <span class="sec-title">Rating System</span>          </div>          <div class="sec-body" id="sec-rating-legend-body">            <div style="padding:10px 14px;display:flex;flex-direction:column;gap:6px;font-size:11px">              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:4px">                <span><span class="rating-badge rb-S">S</span> 80–100</span>                <span><span class="rating-badge rb-A">A</span> 65–79</span>                <span><span class="rating-badge rb-B">B</span> 50–64</span>                <span><span class="rating-badge rb-C">C</span> 35–49</span>                <span><span class="rating-badge rb-D">D</span> 0–34</span>              </div>              <div class="setting-row" style="padding:4px 0">                <span class="setting-lbl">Win rate (proxy)</span><span class="dim">35 pts</span>              </div>              <div class="setting-row" style="padding:4px 0">                <span class="setting-lbl">Profit factor (realized / losses+fees)</span><span class="dim">35 pts</span>              </div>              <div class="setting-row" style="padding:4px 0">                <span class="setting-lbl">Experience (trade count)</span><span class="dim">20 pts</span>              </div>              <div class="setting-row" style="padding:4px 0;border:none">                <span class="setting-lbl">Consistency (inverse loss streak ratio)</span><span class="dim">10 pts</span>              </div>            </div>          </div>        </div>      </div><!-- /cp-right -->    </div><!-- /trading-layout -->  </div><!-- /exch-extended --></div><!-- /page-trading --><script src="/static/app.js"></script>
+</body></html>

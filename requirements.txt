@@ -1,0 +1,8 @@
+requests>=2.31.0
+
+# Hyperliquid trading (hl_trading.py)
+hyperliquid-python-sdk>=0.9.0
+eth_account>=0.11.0
+
+# Extended.exchange trading (extended_trading.py)
+x10-python-trading>=0.7.0
